@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Designer — D365 F&O Regression Tester</title>
+<style>
+  :root{
+    --ink:#1a232c; --muted:#5b6b78; --faint:#8a98a3;
+    --bg:#f4f6f5; --surface:#ffffff; --line:#dde3e6; --line-soft:#eaeeef;
+    --accent:#0e6e6a; --accent-soft:#e3f0ef;
+    --param:#b45309; --param-bg:#fdf3e7; --param-line:#ecd3b4;
+    --err:#b3261e; --err-bg:#fbeae9;
+    --ok:#2f6f3e;
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.5 -apple-system,"Segoe UI",system-ui,Roboto,sans-serif;}
+  header{background:#16222c;color:#e8edf0;padding:14px 28px;display:flex;align-items:baseline;gap:14px;}
+  header h1{font-size:16px;font-weight:600;margin:0;letter-spacing:.2px;}
+  header .sub{font-family:var(--mono);font-size:12px;color:#7fa8a4;}
+  main{max-width:1180px;margin:0 auto;padding:22px 28px 80px;}
+  section{background:var(--surface);border:1px solid var(--line);border-radius:8px;
+    margin-bottom:18px;overflow:hidden;}
+  section>.sec-head{padding:10px 16px;border-bottom:1px solid var(--line-soft);
+    display:flex;align-items:center;gap:10px;}
+  .sec-head h2{font-size:13px;font-weight:600;margin:0;text-transform:uppercase;
+    letter-spacing:.6px;color:var(--muted);}
+  .sec-head .count{font-family:var(--mono);font-size:12px;color:var(--faint);}
+  .sec-body{padding:16px;}
+  /* upload */
+  #drop{border:2px dashed var(--line);border-radius:8px;padding:34px;text-align:center;
+    color:var(--muted);cursor:pointer;transition:border-color .15s,background .15s;}
+  #drop.drag{border-color:var(--accent);background:var(--accent-soft);}
+  #drop strong{color:var(--ink);}
+  #drop .hint{font-size:12px;color:var(--faint);margin-top:6px;}
+  /* messages */
+  .msg{border-radius:6px;padding:10px 14px;margin:0 0 12px;font-size:13px;}
+  .msg.err{background:var(--err-bg);border:1px solid #ecc7c4;color:var(--err);}
+  .msg.warn{background:var(--param-bg);border:1px solid var(--param-line);color:#7c4a0c;}
+  .msg pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:8px 0 0;
+    max-height:140px;overflow:auto;background:rgba(255,255,255,.6);padding:8px;border-radius:4px;}
+  /* summary */
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0;}
+  .summary .cell{padding:14px 16px;border-right:1px solid var(--line-soft);}
+  .summary .cell:last-child{border-right:0;}
+  .summary .k{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--faint);}
+  .summary .v{font-size:15px;font-weight:600;margin-top:2px;}
+  .summary .v.mono{font-family:var(--mono);font-size:13px;font-weight:500;}
+  .summary .v .pm{color:var(--param);}
+  /* tables */
+  table{border-collapse:collapse;width:100%;font-size:13px;}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
+    text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);
+    background:#fafbfb;position:sticky;top:0;}
+  td{padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  tr:last-child td{border-bottom:0;}
+  td.mono,th.mono{font-family:var(--mono);font-size:12px;}
+  td.num{color:var(--faint);font-family:var(--mono);font-size:12px;text-align:right;width:34px;}
+  .scroll{max-height:480px;overflow:auto;}
+  .badge{display:inline-block;font-family:var(--mono);font-size:11px;padding:1px 7px;
+    border-radius:10px;border:1px solid var(--line);color:var(--muted);background:#f6f8f8;white-space:nowrap;}
+  .badge.setval{border-color:#bcd8d6;background:var(--accent-soft);color:var(--accent);}
+  .badge.lookup{border-color:#cbd5f0;background:#e9eefb;color:#3b4f9e;}
+  .badge.click{border-color:var(--line);}
+  .badge.nav{border-color:#d8d2e8;background:#efecf8;color:#5d4a9c;}
+  .badge.row{border-color:var(--param-line);background:var(--param-bg);color:var(--param);}
+  .badge.unsup{border-color:#ecc7c4;background:var(--err-bg);color:var(--err);}
+  .formtag{font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+  .formtag.lk{color:#3b4f9e;}
+  .val{font-family:var(--mono);font-size:12px;background:#f2f4f4;border:1px solid var(--line-soft);
+    border-radius:4px;padding:1px 6px;display:inline-block;}
+  tr.is-param td{background:#fffaf3;}
+  tr.is-param .val{background:var(--param-bg);border-color:var(--param-line);color:#7c4a0c;font-weight:600;}
+  .pchk{accent-color:var(--param);width:15px;height:15px;cursor:pointer;}
+  .pkey{font-family:var(--mono);font-size:11px;color:var(--param);}
+  .desc{color:var(--muted);font-size:12.5px;}
+  /* test case grid */
+  #tcwrap{overflow-x:auto;}
+  #tctable input[type=text]{font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);
+    border-radius:4px;padding:4px 7px;width:130px;background:#fff;color:var(--ink);}
+  #tctable input[type=text]:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent);}
+  #tctable input.missing{border-color:var(--err);background:var(--err-bg);}
+  #tctable input.tcid{width:72px;font-weight:600;}
+  #tctable th .pk{display:block;font-family:var(--mono);font-size:10.5px;
+    text-transform:none;letter-spacing:0;color:var(--param);margin-top:2px;}
+  .rowbtns button{margin-right:4px;}
+  /* buttons */
+  button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);
+    border-radius:6px;padding:7px 14px;cursor:pointer;}
+  button:hover{border-color:var(--accent);color:var(--accent);}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  button.primary:hover{background:#0b5a57;color:#fff;}
+  button.small{padding:2px 8px;font-size:12px;border-radius:4px;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .spacer{flex:1;}
+  .filemeta{font-family:var(--mono);font-size:12px;color:var(--faint);}
+  .hidden{display:none!important;}
+  footer{max-width:1180px;margin:0 auto;padding:0 28px 30px;color:var(--faint);font-size:12px;}
+  /* run panel (visible only when served by app.js) */
+  .cfgrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+  .cfgrow label{font-size:12px;color:var(--muted);}
+  .cfgrow input[type=text]{font-family:var(--mono);font-size:12.5px;border:1px solid var(--line);
+    border-radius:4px;padding:6px 8px;background:#fff;color:var(--ink);}
+  #cfg-env{width:380px;} #cfg-cmp{width:90px;}
+  #runlog{font-family:var(--mono);font-size:12px;background:#16222c;color:#d7e0e6;
+    border-radius:6px;padding:12px;max-height:340px;overflow:auto;white-space:pre-wrap;
+    margin:12px 0 0;display:none;}
+  #runlog .err{color:#f0a9a4;} #runlog .ok{color:#8fd3a7;}
+  #reportlink a{font-weight:600;color:var(--accent);}
+  #pastruns{margin-top:12px;font-size:12.5px;color:var(--muted);}
+  #pastruns a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12px;}
+  #pastruns a:hover{text-decoration:underline;}
+  .statusdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c2ccd3;}
+  .statusdot.on{background:var(--ok);}
+</style>
+</head>
+<body>
+<header>
+  <h1>Test Designer</h1>
+  <span class="sub">D365 F&amp;O Regression Tester · Task Recording → testdef.json</span>
+</header>
+<main>
+
+  <section id="sec-load">
+    <div class="sec-head"><h2>1 · Load</h2><span class="filemeta" id="filemeta"></span></div>
+    <div class="sec-body">
+      <div id="messages"></div>
+      <div id="drop" tabindex="0">
+        <div><strong>Drop a Task Recording XML here</strong> — or click to browse</div>
+        <div class="hint">Also accepts a previously exported <span style="font-family:var(--mono)">.testdef.json</span> to continue editing</div>
+      </div>
+      <input type="file" id="file" accept=".xml,.json" class="hidden">
+    </div>
+  </section>
+
+  <section id="sec-summary" class="hidden">
+    <div class="sec-head"><h2>2 · Recording</h2></div>
+    <div class="summary" id="summary"></div>
+  </section>
+
+  <section id="sec-steps" class="hidden">
+    <div class="sec-head"><h2>3 · Steps</h2><span class="count" id="stepcount"></span></div>
+    <div class="scroll">
+      <table id="steptable">
+        <thead><tr>
+          <th>#</th><th>Form</th><th>Control</th><th>Action</th>
+          <th>Step</th><th>Recorded value</th><th>Parameter?</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="sec-cases" class="hidden">
+    <div class="sec-head"><h2>4 · Test cases</h2><span class="count" id="tccount"></span></div>
+    <div class="sec-body">
+      <div id="tcwrap"><table id="tctable"><thead></thead><tbody></tbody></table></div>
+      <div class="toolbar" style="margin-top:12px">
+        <button id="addtc">+ Add test case (clones last)</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-export" class="hidden">
+    <div class="sec-head"><h2>5 · Export</h2></div>
+    <div class="sec-body">
+      <div id="exporterrors"></div>
+      <div class="toolbar">
+        <button class="primary" id="export">Export testdef.json</button>
+        <span class="filemeta" id="exportname"></span>
+        <span class="spacer"></span>
+        <button id="reset">Start over</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-run" class="hidden">
+    <div class="sec-head"><h2>6 · Run</h2><span class="count" id="runstatus"></span></div>
+    <div class="sec-body">
+      <div class="cfgrow">
+        <label>Environment</label>
+        <input type="text" id="cfg-env" placeholder="https://acme-sandbox.sandbox.operations.dynamics.com">
+        <label>Company</label>
+        <input type="text" id="cfg-cmp" placeholder="USMF">
+        <button id="cfg-save">Save</button>
+        <button id="cfg-login">Sign in to D365…</button>
+      </div>
+      <div class="toolbar">
+        <button id="run-dry">Check plan (no browser)</button>
+        <button class="primary" id="run-real">Run tests</button>
+        <label><input type="checkbox" id="run-headed" checked> Show browser while running</label>
+        <span class="spacer"></span>
+        <span id="reportlink"></span>
+      </div>
+      <div id="runmsg"></div>
+      <pre id="runlog"></pre>
+      <div id="pastruns"></div>
+    </div>
+  </section>
+
+</main>
+<footer>Runs entirely in your browser — no data leaves this page.</footer>
+
+<script>
+/*PARSER-BEGIN*/
+"use strict";
+const XSI = "http://www.w3.org/2001/XMLSchema-instance";
+
+function localKids(el, name){
+  return Array.from(el.children).filter(c => c.localName === name);
+}
+function firstKid(el, name){ return localKids(el, name)[0] || null; }
+function isNil(el){
+  return !!el && (el.getAttributeNS(XSI,"nil") === "true" || el.getAttribute("i:nil") === "true");
+}
+function kidText(el, name){
+  const c = firstKid(el, name);
+  if (!c || isNil(c)) return null;
+  const t = c.textContent;
+  return t == null ? null : t.trim();
+}
+function nodeType(el){
+  return el.getAttributeNS(XSI,"type") || el.getAttribute("i:type") || "";
+}
+function camelKey(label){
+  const words = String(label||"").replace(/[^A-Za-z0-9 ]+/g," ").trim().split(/\s+/);
+  if (!words.length || !words[0]) return "param";
+  return words.map((w,i)=> i===0 ? w.toLowerCase()
+    : w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join("");
+}
+// FormId pattern: 9293_EcoResProductCreate_<guid>
+function formNameFromId(formId){
+  const m = /^\d+_(.+)_[0-9a-fA-F-]{36}$/.exec(formId || "");
+  return m ? m[1] : null;
+}
+
+function parseFormContexts(root){
+  const map = {};
+  const fc = firstKid(root, "FormContexts");
+  if (!fc) return map;
+  for (const kv of Array.from(fc.children)){
+    if (!kv.localName.startsWith("KeyValueOf")) continue;
+    const key = kidText(kv, "Key");
+    const val = firstKid(kv, "Value");
+    if (!key || !val) continue;
+    const ctx = {
+      formName: kidText(val, "FormName") || "",
+      recordingName: kidText(val, "RecordingName") || "",
+      hasMetadata: kidText(val, "HasMetadata") === "true",
+      menuItemName: null, menuItemLabel: null
+    };
+    const ann = firstKid(val, "Annotations");
+    if (ann && !isNil(ann)){
+      const a0 = firstKid(ann, "Annotation");
+      if (a0){
+        ctx.menuItemName  = kidText(a0, "MenuItemName");
+        ctx.menuItemLabel = kidText(a0, "MenuItemLabel");
+      }
+    }
+    map[key] = ctx;
+  }
+  return map;
+}
+
+function resolveForm(formId, contexts){
+  if (!formId) return { formName:"", isLookup:false };
+  const ctx = contexts[formId];
+  let name = (ctx && ctx.formName) || formNameFromId(formId)
+          || (ctx && ctx.recordingName) || formId;
+  const isLookup = /(_)?Lookup$/i.test((ctx && ctx.recordingName) || "")
+                || /Lookup$/i.test(name);
+  return { formName: name, isLookup };
+}
+
+function canonicalAction(actionEl){
+  const anns = firstKid(actionEl, "Annotations");
+  if (!anns || isNil(anns)) return null;
+  for (const a of localKids(anns, "Annotation")){
+    if (nodeType(a) !== "CanonicalActionAnnotation") continue;
+    const cu = firstKid(a, "CanonicalUserAction");
+    if (!cu) continue;
+    return {
+      type: nodeType(cu),
+      value: kidText(cu, "Value"),
+      controlName: kidText(cu, "ControlName"),
+      controlType: kidText(cu, "ControlType"),
+      commandName: kidText(cu, "CommandName")
+    };
+  }
+  return null;
+}
+
+function firstArgValue(actionEl){
+  const args = firstKid(actionEl, "Arguments");
+  if (!args || isNil(args)) return null;
+  const a0 = firstKid(args, "CommandArgument");
+  return a0 ? kidText(a0, "Value") : null;
+}
+
+// Returns { name, description, recordingFile, startMenuItem, steps, warnings }
+function parseRecording(xmlDoc, fileName){
+  const root = xmlDoc.documentElement;
+  if (!root || root.localName !== "Recording"){
+    throw new Error("Root element is <" + (root ? root.localName : "?") +
+      ">, expected <Recording>. Is this a D365 Task Recording XML?");
+  }
+  const contexts = parseFormContexts(root);
+  const warnings = [];
+  const steps = [];
+  let startMenuItem = null;
+
+  function emit(el, type){
+    const seq = parseInt(kidText(el, "Sequence") || "0", 10);
+    const formId = kidText(el, "FormId");
+    const { formName, isLookup } = resolveForm(formId, contexts);
+    const base = {
+      seq,
+      formName,
+      controlName: kidText(el, "ControlName") || "",
+      controlType: kidText(el, "ControlType") || "",
+      label: kidText(el, "ControlLabel") || "",
+      description: kidText(el, "Description") || "",
+      recordedValue: null,
+      isLookupForm: isLookup,
+      canParam: false
+    };
+    if (!base.label) base.label = base.description;
+
+    if (type === "MenuItemUserAction"){
+      const mi = kidText(el, "MenuItemName") || "";
+      const nav = firstKid(el, "NavigationPath");
+      const path = nav ? Array.from(nav.children).map(c => c.textContent.trim()) : [];
+      if (!startMenuItem) startMenuItem = mi;
+      steps.push(Object.assign(base, {
+        action:"Navigate", controlName: mi, controlType:"MenuItem",
+        menuItemName: mi, navigationPath: path
+      }));
+      return;
+    }
+
+    if (type === "PropertyUserAction"){
+      const val = kidText(el, "Value");
+      steps.push(Object.assign(base, {
+        action:"SetValue", recordedValue: val, canParam: val != null
+      }));
+      return;
+    }
+
+    if (type === "CommandUserAction"){
+      const cmd = kidText(el, "CommandName") || "";
+      if (cmd === "Click"){
+        steps.push(Object.assign(base, { action:"Click" }));
+      } else if (cmd === "RequestPopup"){
+        const can = canonicalAction(el);
+        if (can && can.type === "PropertyUserAction" && can.value != null){
+          steps.push(Object.assign(base, {
+            action:"LookupSetValue",
+            controlName: can.controlName || base.controlName,
+            recordedValue: can.value, canParam: true
+          }));
+        } else {
+          steps.push(Object.assign(base, { action:"OpenLookup" }));
+        }
+      } else if (cmd === "ChangeSelectedIndexInCache"){
+        const row = firstArgValue(el);
+        // label the row-pick by its lookup form, e.g. StorageDimensionGroup_Lookup
+        const lk = base.formName.replace(/_?Lookup$/i,"");
+        steps.push(Object.assign(base, {
+          action:"LookupSelectRowIndex",
+          label: (lk ? lk.replace(/([a-z])([A-Z])/g,"$1 $2") : "Lookup") + " — row index",
+          recordedValue: row, canParam: row != null
+        }));
+      } else if (cmd === "NavigationAction"){
+        steps.push(Object.assign(base, { action:"LookupConfirmRow" }));
+      } else if (cmd === "RequestClose"){
+        steps.push(Object.assign(base, { action:"CloseForm" }));
+      } else {
+        steps.push(Object.assign(base, { action: cmd || "Unknown", unsupported:true }));
+        warnings.push("Unsupported command \"" + cmd + "\" at step seq " + seq +
+          " (" + (base.controlName || base.description) + ") — it will be shown but the runner will skip it.");
+      }
+      return;
+    }
+
+    if (type === "InfoUserAction" || type === "ValidationUserAction"){
+      steps.push(Object.assign(base, { action: type.replace("UserAction",""), informational:true }));
+      return;
+    }
+
+    warnings.push("Unrecognized node type \"" + type + "\" at seq " +
+      (kidText(el,"Sequence")||"?") + " — skipped.");
+  }
+
+  function walk(scopeEl){
+    const children = firstKid(scopeEl, "Children");
+    if (!children) return;
+    for (const node of localKids(children, "Node")){
+      const t = nodeType(node);
+      if (t === "Scope" || t === "") walk(node);
+      else if (t.endsWith("UserAction")) emit(node, t);
+      else warnings.push("Unrecognized node type \"" + t + "\" — skipped.");
+    }
+  }
+
+  const rootScope = firstKid(root, "RootScope");
+  if (!rootScope) throw new Error("No <RootScope> found — cannot locate steps in this recording.");
+  walk(rootScope);
+  steps.sort((a,b) => a.seq - b.seq);
+
+  // default parameter selection + unique paramKeys
+  const used = {};
+  for (const s of steps){
+    if (!s.canParam) continue;
+    s.isParameter = (s.action === "SetValue" || s.action === "LookupSetValue");
+    let key = camelKey(s.label || s.controlName);
+    if (used[key]){ used[key]++; key = key + used[key]; } else used[key] = 1;
+    s.paramKey = key;
+  }
+
+  return {
+    name: kidText(root, "Name") || "Recording",
+    description: kidText(root, "Description") || "",
+    recordingFile: fileName || "",
+    startMenuItem: startMenuItem || "",
+    steps, warnings
+  };
+}
+
+// Pure: builds the export object from designer state.
+function buildTestdef(state){
+  const paramSteps = state.steps.filter(s => s.canParam && s.isParameter);
+  const keys = paramSteps.map(s => s.paramKey);
+  return {
+    name: state.name,
+    description: state.description,
+    recordingFile: state.recordingFile,
+    startMenuItem: state.startMenuItem,
+    steps: state.steps.map(s => ({
+      seq: s.seq,
+      formName: s.formName,
+      controlName: s.controlName,
+      controlType: s.controlType,
+      action: s.action,
+      label: s.label,
+      description: s.description,
+      recordedValue: s.recordedValue,
+      isParameter: !!(s.canParam && s.isParameter),
+      paramKey: (s.canParam && s.isParameter) ? s.paramKey : null,
+      isLookupForm: !!s.isLookupForm,
+      unsupported: !!s.unsupported,
+      menuItemName: s.menuItemName || undefined,
+      navigationPath: s.navigationPath || undefined
+    })),
+    testCases: state.testCases.map(tc => ({
+      id: tc.id,
+      values: Object.fromEntries(keys.map(k => [k, tc.values[k] !== undefined ? tc.values[k] : ""]))
+    }))
+  };
+}
+
+// Validation for export. Returns array of error strings (empty = ok).
+function validateTestdef(def){
+  const errs = [];
+  if (!def.testCases.length) errs.push("Add at least one test case.");
+  const ids = {};
+  def.testCases.forEach((tc,i) => {
+    const id = (tc.id||"").trim();
+    if (!id) errs.push("Test case in row " + (i+1) + " has an empty ID.");
+    else if (ids[id]) errs.push("Duplicate test case ID \"" + id + "\".");
+    ids[id] = true;
+  });
+  const keys = def.steps.filter(s => s.isParameter).map(s => s.paramKey);
+  def.testCases.forEach(tc => {
+    keys.forEach(k => {
+      if (!String(tc.values[k] ?? "").trim())
+        errs.push("Test case \"" + tc.id + "\": value for \"" + k + "\" is empty.");
+    });
+  });
+  return errs;
+}
+/*PARSER-END*/
+
+/* ---------------- UI layer ---------------- */
+let state = null;
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+
+const ACTION_BADGE = {
+  SetValue:"setval", LookupSetValue:"lookup", OpenLookup:"lookup",
+  LookupSelectRowIndex:"row", LookupConfirmRow:"lookup",
+  Click:"click", Navigate:"nav", CloseForm:"click"
+};
+
+function showMessage(kind, text, snippet){
+  const box = document.createElement("div");
+  box.className = "msg " + kind;
+  box.innerHTML = esc(text) + (snippet ? "<pre>"+esc(snippet)+"</pre>" : "");
+  $("#messages").appendChild(box);
+}
+function clearMessages(){ $("#messages").innerHTML = ""; }
+
+/* ---- file loading ---- */
+const drop = $("#drop"), fileInput = $("#file");
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") fileInput.click(); });
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("drag"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+drop.addEventListener("drop", e => {
+  e.preventDefault(); drop.classList.remove("drag");
+  if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", () => {
+  if (fileInput.files.length) loadFile(fileInput.files[0]);
+  fileInput.value = "";
+});
+
+function loadFile(file){
+  const reader = new FileReader();
+  reader.onload = () => {
+    clearMessages();
+    const text = String(reader.result);
+    try {
+      if (/^\s*[{[]/.test(text)) loadTestdef(JSON.parse(text), file.name);
+      else loadRecordingXml(text, file.name);
+    } catch (err){
+      showMessage("err", "Could not load \"" + file.name + "\": " + err.message);
+    }
+  };
+  reader.onerror = () => showMessage("err", "Could not read file \"" + file.name + "\".");
+  reader.readAsText(file);
+}
+
+function loadRecordingXml(text, fileName){
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  const pe = doc.querySelector("parsererror");
+  if (pe){
+    showMessage("err", "This file is not well-formed XML.", pe.textContent.slice(0, 600));
+    return;
+  }
+  let parsed;
+  try { parsed = parseRecording(doc, fileName); }
+  catch (err){
+    showMessage("err", err.message, text.slice(0, 600));
+    return;
+  }
+  state = Object.assign(parsed, { testCases: [] });
+  // TC01 prefilled with the recorded values — instant baseline test case
+  addTestCase(true);
+  $("#filemeta").textContent = fileName + " · parsed " + state.steps.length + " steps";
+  parsed.warnings.forEach(w => showMessage("warn", w));
+  renderAll();
+}
+
+function loadTestdef(def, fileName){
+  if (!def || !Array.isArray(def.steps) || !Array.isArray(def.testCases))
+    throw new Error("JSON does not look like a testdef (missing steps/testCases).");
+  state = {
+    name: def.name || "Recording",
+    description: def.description || "",
+    recordingFile: def.recordingFile || "",
+    startMenuItem: def.startMenuItem || "",
+    steps: def.steps.map(s => Object.assign({}, s, {
+      canParam: s.recordedValue != null &&
+        ["SetValue","LookupSetValue","LookupSelectRowIndex"].includes(s.action),
+      isParameter: !!s.isParameter,
+      paramKey: s.paramKey || camelKey(s.label || s.controlName)
+    })),
+    testCases: def.testCases.map(tc => ({ id: tc.id, values: Object.assign({}, tc.values) })),
+    warnings: []
+  };
+  $("#filemeta").textContent = fileName + " · imported testdef (" +
+    state.steps.length + " steps, " + state.testCases.length + " test cases)";
+  renderAll();
+}
+
+/* ---- rendering ---- */
+function renderAll(){
+  ["#sec-summary","#sec-steps","#sec-cases","#sec-export"]
+    .forEach(s => $(s).classList.remove("hidden"));
+  renderSummary(); renderSteps(); renderCases(); renderExport();
+}
+
+function paramSteps(){ return state.steps.filter(s => s.canParam && s.isParameter); }
+
+function renderSummary(){
+  const forms = [...new Set(state.steps.map(s => s.formName).filter(f => f && !s_isLookup(f)))];
+  function s_isLookup(name){
+    const st = state.steps.find(x => x.formName === name);
+    return st ? !!st.isLookupForm : false;
+  }
+  const lookups = [...new Set(state.steps.filter(s => s.isLookupForm).map(s => s.formName))];
+  $("#summary").innerHTML = `
+    <div class="cell"><div class="k">Recording</div><div class="v">${esc(state.name)}</div></div>
+    <div class="cell"><div class="k">Start menu item</div><div class="v mono">${esc(state.startMenuItem || "—")}</div></div>
+    <div class="cell"><div class="k">Steps</div><div class="v">${state.steps.length}
+      <span class="pm">· ${paramSteps().length} parameterized</span></div></div>
+    <div class="cell"><div class="k">Forms</div><div class="v mono">${esc(forms.join(", ") || "—")}</div></div>
+    <div class="cell"><div class="k">Lookups</div><div class="v mono">${lookups.length}</div></div>`;
+}
+
+function renderSteps(){
+  $("#stepcount").textContent = state.steps.length + " steps";
+  const tb = $("#steptable tbody");
+  tb.innerHTML = "";
+  state.steps.forEach((s, i) => {
+    const tr = document.createElement("tr");
+    if (s.canParam && s.isParameter) tr.classList.add("is-param");
+    const badge = ACTION_BADGE[s.action] || (s.unsupported ? "unsup" : "click");
+    tr.innerHTML = `
+      <td class="num">${i+1}</td>
+      <td><span class="formtag ${s.isLookupForm ? "lk" : ""}">${esc(s.formName || "—")}</span></td>
+      <td class="mono">${esc(s.controlName || "—")}</td>
+      <td><span class="badge ${badge}">${esc(s.action)}</span></td>
+      <td>${esc(s.label)}<div class="desc">${s.label !== s.description ? esc(s.description) : ""}</div></td>
+      <td>${s.recordedValue != null ? `<span class="val">${esc(s.recordedValue)}</span>` : ""}</td>
+      <td>${s.canParam
+        ? `<label><input type="checkbox" class="pchk" data-i="${i}" ${s.isParameter ? "checked":""}>
+           <span class="pkey">${s.isParameter ? esc(s.paramKey) : ""}</span></label>`
+        : ""}</td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll(".pchk").forEach(chk => chk.addEventListener("change", () => {
+    state.steps[+chk.dataset.i].isParameter = chk.checked;
+    renderSummary(); renderSteps(); renderCases(); renderExport();
+  }));
+}
+
+function addTestCase(prefillRecorded){
+  const keys = paramSteps();
+  const tc = { id: "TC" + String(state.testCases.length + 1).padStart(2,"0"), values: {} };
+  const src = state.testCases[state.testCases.length - 1];
+  keys.forEach(s => {
+    tc.values[s.paramKey] = prefillRecorded
+      ? (s.recordedValue ?? "")
+      : (src ? (src.values[s.paramKey] ?? "") : "");
+  });
+  state.testCases.push(tc);
+}
+
+function renderCases(){
+  const ps = paramSteps();
+  $("#tccount").textContent = state.testCases.length + " test case" +
+    (state.testCases.length === 1 ? "" : "s") + " × " + ps.length + " parameters";
+  const thead = $("#tctable thead"), tbody = $("#tctable tbody");
+  thead.innerHTML = "<tr><th>ID</th>" + ps.map(s =>
+    `<th>${esc(s.label)}<span class="pk">${esc(s.paramKey)}</span></th>`).join("") +
+    "<th></th></tr>";
+  tbody.innerHTML = "";
+  state.testCases.forEach((tc, r) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><input type="text" class="tcid" data-r="${r}" value="${esc(tc.id)}"></td>` +
+      ps.map(s => `<td><input type="text" data-r="${r}" data-k="${esc(s.paramKey)}"
+        value="${esc(tc.values[s.paramKey] ?? "")}"></td>`).join("") +
+      `<td class="rowbtns">
+         <button class="small" data-clone="${r}" title="Clone row">⧉</button>
+         <button class="small" data-del="${r}" title="Delete row">✕</button></td>`;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll("input.tcid").forEach(inp => inp.addEventListener("input", () => {
+    state.testCases[+inp.dataset.r].id = inp.value; renderExport();
+  }));
+  tbody.querySelectorAll("input[data-k]").forEach(inp => inp.addEventListener("input", () => {
+    state.testCases[+inp.dataset.r].values[inp.dataset.k] = inp.value;
+    inp.classList.toggle("missing", !inp.value.trim());
+    renderExport();
+  }));
+  tbody.querySelectorAll("[data-clone]").forEach(b => b.addEventListener("click", () => {
+    const src = state.testCases[+b.dataset.clone];
+    state.testCases.splice(+b.dataset.clone + 1, 0,
+      { id: src.id + "-copy", values: Object.assign({}, src.values) });
+    renderCases(); renderExport();
+  }));
+  tbody.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+    state.testCases.splice(+b.dataset.del, 1);
+    renderCases(); renderExport();
+  }));
+}
+
+$("#addtc").addEventListener("click", () => { addTestCase(false); renderCases(); renderExport(); });
+
+function exportFileName(){
+  return (state.name || "recording").replace(/[^A-Za-z0-9._-]+/g,"_") + ".testdef.json";
+}
+
+function renderExport(){
+  if (!state) return;
+  const def = buildTestdef(state);
+  const errs = validateTestdef(def);
+  $("#exporterrors").innerHTML = errs.length
+    ? `<div class="msg err">${errs.map(esc).join("<br>")}</div>` : "";
+  $("#export").disabled = errs.length > 0;
+  $("#exportname").textContent = "→ " + exportFileName();
+  // highlight missing cells
+  document.querySelectorAll("#tctable input[data-k]").forEach(inp =>
+    inp.classList.toggle("missing", !inp.value.trim()));
+}
+
+$("#export").addEventListener("click", () => {
+  const def = buildTestdef(state);
+  const errs = validateTestdef(def);
+  if (errs.length) return;
+  const blob = new Blob([JSON.stringify(def, null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = exportFileName();
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$("#reset").addEventListener("click", () => {
+  state = null;
+  clearMessages();
+  $("#filemeta").textContent = "";
+  ["#sec-summary","#sec-steps","#sec-cases","#sec-export"]
+    .forEach(s => $(s).classList.add("hidden"));
+});
+/* ---- Run panel: active only when served by app.js ---- */
+(function initApp(){
+  if (!/^https?:$/.test(location.protocol)) return; // file:// → standalone mode
+  fetch("/api/status").then(r => r.json()).then(st => {
+    $("#sec-run").classList.remove("hidden");
+    $("#cfg-env").value = st.env || "";
+    $("#cfg-cmp").value = st.cmp || "USMF";
+    setRunStatus(st.env ? "connected to " + st.env : "set your environment URL, Save, then Sign in");
+    refreshPastRuns();
+  }).catch(() => {}); // no server → keep hidden, designer works as before
+})();
+
+function setRunStatus(t){ $("#runstatus").textContent = t; }
+function runMsg(kind, text){
+  $("#runmsg").innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : "";
+}
+
+async function api(method, url, body){
+  const r = await fetch(url, { method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "cfg-save"){
+    try {
+      const st = await api("POST", "/api/config",
+        { env: $("#cfg-env").value.trim(), cmp: $("#cfg-cmp").value.trim() });
+      runMsg(); setRunStatus("connected to " + st.env);
+    } catch (err){ runMsg("err", err.message); }
+  }
+  if (e.target.id === "cfg-login"){
+    try {
+      await api("POST", "/api/config",
+        { env: $("#cfg-env").value.trim(), cmp: $("#cfg-cmp").value.trim() });
+      await api("POST", "/api/login");
+      runMsg("warn", "A browser window opened on this machine — sign in to D365 there (including MFA). " +
+        "When the D365 home screen loads, your session is saved and you can close it.");
+    } catch (err){ runMsg("err", err.message); }
+  }
+  if (e.target.id === "run-dry")  startRun(true);
+  if (e.target.id === "run-real") startRun(false);
+});
+
+async function startRun(dryRun){
+  if (!state){ runMsg("err", "Load a recording or testdef first."); return; }
+  const def = buildTestdef(state);
+  const errs = validateTestdef(def);
+  if (errs.length){ runMsg("err", "Fix before running: " + errs[0] +
+    (errs.length > 1 ? " (+" + (errs.length - 1) + " more — see Export section)" : "")); return; }
+  runMsg();
+  $("#reportlink").innerHTML = "";
+  const log = $("#runlog");
+  log.style.display = "block";
+  log.textContent = (dryRun ? "Checking plan…" : "Starting run…") + "\n";
+  $("#run-dry").disabled = $("#run-real").disabled = true;
+  try {
+    const { id } = await api("POST", "/api/run",
+      { testdef: def, dryRun, headed: $("#run-headed").checked });
+    const es = new EventSource("/api/run/" + id + "/stream");
+    es.onmessage = (m) => {
+      const evt = JSON.parse(m.data);
+      if (evt.type === "line"){
+        const div = document.createElement("div");
+        div.textContent = evt.text;
+        if (/✗|FAIL|failed|error/i.test(evt.text)) div.className = "err";
+        else if (/✓/.test(evt.text)) div.className = "ok";
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+      } else if (evt.type === "end"){
+        es.close();
+        $("#run-dry").disabled = $("#run-real").disabled = false;
+        if (evt.report)
+          $("#reportlink").innerHTML =
+            `<a href="/${esc(evt.report)}" target="_blank">Open report ↗</a>`;
+        refreshPastRuns();
+      }
+    };
+    es.onerror = () => { es.close();
+      $("#run-dry").disabled = $("#run-real").disabled = false; };
+  } catch (err){
+    runMsg("err", err.message);
+    $("#run-dry").disabled = $("#run-real").disabled = false;
+  }
+}
+
+async function refreshPastRuns(){
+  try {
+    const list = await api("GET", "/api/runs");
+    $("#pastruns").innerHTML = list.length
+      ? "Past runs: " + list.map(r =>
+          `<a href="/${esc(r.report)}" target="_blank">${esc(r.id)}</a>`).join(" · ")
+      : "";
+  } catch {}
+}
+</script>
+</body>
+</html>

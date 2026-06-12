@@ -1,0 +1,22 @@
+# Auth session — treat like a password, never commit
+.auth-profile/
+
+# Test runner temp files
+runs-tmp/
+
+# Node
+node_modules/
+package-lock.json
+
+# Test results (reports + screenshots) — large, machine-specific
+results/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.suo
